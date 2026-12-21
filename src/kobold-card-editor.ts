@@ -42,7 +42,12 @@ class KoboldCardEditor extends LitElement {
         {
             name: "clock_display_font",
             label: localize('config.clock_display_font'),
-            selector: { select: { options: [{ label: "System", value: 0 }, { label: "Noto Sans", value: 1 }, { label: "Oswald", value: 2 }, { label: "IBM Plex Sans", value: 3 }] } },
+            selector: { select: { options: [{ label: "System", value: "0" }, { label: "Noto Sans", value: "1" }, { label: "Oswald", value: "2" }, { label: "IBM Plex Sans", value: "3" }] } },
+        },
+        {
+            name: "theme_mode",
+            label: localize('config.theme_mode'),
+            selector: { select: { options: [{ label: "Default", value: "0" }, { label: "Light", value: "1" }, { label: "Dark", value: "2" }] } },
         },
         {
             type: "grid",
@@ -352,13 +357,14 @@ class KoboldCardEditor extends LitElement {
     // }
 
     firstUpdated(_changedProperties: PropertyValues): void {
+        this._injectStyles();
         // this.selectedTab = undefined; //temporary until all instances of this._selectedTab replaced w/ this.selectedTab
         // console.log('*** editor: firstUpdated: selectedTab: ', this.selectedTab);
         // console.log('*** editor: firstUpdated: alarmController: ', this.alarmController);
     }
 
     _injectStyles() {
-        // console.log('*** this._selectedTab: ' + this._selectedTab);
+        // console.log('*** injecting Styles; this._selectedTab: ' + this.selectedTab);
         // TODO: replace with testUntilTimeout()?
         let rounds = 0;
         let componentHosts: Array<ShadowRoot | any> = [];
@@ -366,6 +372,10 @@ class KoboldCardEditor extends LitElement {
         let componentHostsPromise = new Promise((resolve, reject) => {
             const interval = setInterval(() => {
                 switch (this.selectedTab) {
+                    case 0:
+                        componentHosts = [this.shadowRoot?.querySelector('#settings')?.querySelector('ha-form')?.shadowRoot];
+                        componentStyles = ['.root>:not([own-margin]):not(:last-child) { margin-bottom: 6px; border-bottom: 1px solid var(--divider-color); padding-bottom: 12px; }'];
+                        break;
                     case 1:
                         componentHosts = [this.shadowRoot?.querySelector('#nap')?.querySelector('ha-form')?.shadowRoot?.querySelector('ha-form-grid')?.shadowRoot?.querySelector('ha-form')?.shadowRoot,
                         this.shadowRoot?.querySelector('#nap')?.querySelector('ha-form')?.shadowRoot
@@ -376,7 +386,7 @@ class KoboldCardEditor extends LitElement {
                         break;
                     case 2:
                         componentHosts = [this.shadowRoot?.querySelector('#schedule')?.querySelector('ha-form')?.shadowRoot];
-                        componentStyles = ['ha-form-grid { grid-template-columns: auto 65% !important; justify-content: end; }'];
+                        componentStyles = ['ha-form-grid { grid-template-columns: auto 65% !important; justify-content: end; margin-bottom: 12px !important; ;border-top: 1px solid var(--divider-color); padding-top: 12px; }'];
                         break;
                     default:
                     //
@@ -451,12 +461,12 @@ class KoboldCardEditor extends LitElement {
                     const interveningAlarm = item === dayTomorrow && dayjs().format('HH:mm:ss') < this._oldConfig[dayToday].time;
 
                     if (!interveningAlarm) {
-                        const forToday = item === dayToday && dayjs().format('HH:mm:ss') < event.detail.value[item].time;
+                        const forToday = (item === dayToday) && (dayjs().format('HH:mm:ss') < event.detail.value[item].time);
                         const newAlarm = forToday ? event.detail.value[dayToday] : event.detail.value[dayTomorrow];
                         // console.log('*** item: ' + item + '; newAlarm: ' + JSON.stringify(newAlarm));
                         event.detail.value.next_alarm = {
                             ...this._config.next_alarm,
-                            ...AlarmController.createNextAlarm(newAlarm, forToday),
+                            ...AlarmController.calculateNextAlarm(newAlarm, forToday),
                         }
                         // if (event.detail.value.next_alarm.holiday && event.detail.value.next_alarm.enabled) {
                         //     console.log('*** holiday is true');
@@ -466,15 +476,23 @@ class KoboldCardEditor extends LitElement {
                         // }
                     }
                 }
-                if (item === 'nap_duration') {
+                if (item === 'nap_duration' || (item === 'next_alarm' && event.detail.value.next_alarm.overridden)) {
+                    // console.log('*** item: ', item);
                     event.detail.value.next_alarm.overridden = true;
-                }
-                if (event.detail.value.next_alarm.overridden) {
-                    // console.log('*** overridden is made true. item: ', item);
                     const nextAlarmTime = dayjs().add(dayjs.duration(event.detail.value.nap_duration));
                     // console.log('*** nextAlarmTime: ', nextAlarmTime);
-                    event.detail.value.next_alarm = AlarmController.createNextAlarm({ enabled: true, time: nextAlarmTime.format('HH:mm:ss') }, true, true);
-                } else if (item === 'next_alarm') {
+                    event.detail.value.next_alarm = AlarmController.calculateNextAlarm({ enabled: true, time: nextAlarmTime.format('HH:mm:ss') }, true, true);
+                    // }
+                    // // if (item === 'next_alarm') {
+                    // //     console.log('*** item is nextalarm 1: ', item)
+                    // // }
+                    // if (event.detail.value.next_alarm.overridden) {
+                    //     console.log('*** overridden is made true. item: ', item);
+                    //     const nextAlarmTime = dayjs().add(dayjs.duration(event.detail.value.nap_duration));
+                    //     console.log('*** nextAlarmTime: ', nextAlarmTime);
+                    //     event.detail.value.next_alarm = AlarmController.calculateNextAlarm({ enabled: true, time: nextAlarmTime.format('HH:mm:ss') }, true, true);
+                } else if (item === 'next_alarm' && !event.detail.value.next_alarm.overridden) {
+                    // console.log('*** item: ', item);
                     // console.log('*** nextAlarmReset. item: ', item);
                     //overridden is switched to false: nextAlarmReset
                     // this code from controller's nextAlarmReset // TODO: refactor? make nextAlarmReset static and call AlarmController.nextAlarmReset()?
@@ -486,10 +504,11 @@ class KoboldCardEditor extends LitElement {
                     //     console.log('*** holiday is true');
                     //     event.detail.value.next_alarm.enabled = false;
                     // }
-                    event.detail.value.next_alarm = AlarmController.createNextAlarm(newAlarm, forToday);
+                    event.detail.value.next_alarm = AlarmController.calculateNextAlarm(newAlarm, forToday);
+                } else {
+                    // console.log('*** _valueChanged(); change to item: ', item);
                 }
             });
-
         this._config = Helpers.deepMerge(AlarmController.defaultConfig, event.detail.value);
         this._config.last_updated = dayjs().format('YYYY-MM-DD HH:mm:ss');
         this._oldConfig = this._config;
@@ -499,18 +518,19 @@ class KoboldCardEditor extends LitElement {
     _handleSwitchTab(event: CustomEvent) {
         switch (event.detail.name) {
             case 'settings':
-                this.selectedTab = 0;
+                this.selectedTab = 0;// this._injectStyles();
                 break;
             case 'nap':
                 // this._injectStylesDone = undefined;
-                this.selectedTab = 1; this._injectStyles();
+                this.selectedTab = 1;// this._injectStyles();
                 break;
             case 'schedule':
-                this.selectedTab = 2; this._injectStyles();
+                this.selectedTab = 2;// this._injectStyles();
                 break;
             default:
                 this.selectedTab = 0;
         }
+        this._injectStyles();
         // console.log('*** handleSwitchTab: selectedTab: ', this.selectedTab);
     }
 
@@ -527,7 +547,7 @@ class KoboldCardEditor extends LitElement {
                     @sl-tab-show=${this._handleSwitchTab}
                 >
                     <sl-tab slot="nav" .panel=${"settings"} .active=${this.selectedTab === 0}>${localize('config.settings')}</sl-tab>
-                    <sl-tab slot="nav" .panel=${"nap"} .active=${this.selectedTab === 1}>${localize('config.nap')}<</sl-tab>
+                    <sl-tab slot="nav" .panel=${"nap"} .active=${this.selectedTab === 1}>${localize('config.nap')}</sl-tab>
                     <sl-tab slot="nav" .panel=${"schedule"} .active=${this.selectedTab === 2}>${localize('config.schedule')}</sl-tab>
                 </sl-tab-group>
                 ` : html`
@@ -552,7 +572,7 @@ class KoboldCardEditor extends LitElement {
 
     _renderSettingsEditor() {
         return html`
-    <div class="box">
+    <div class="box" id="settings">
       <ha-form
           .hass=${this._hass}
           .data=${this._config}
@@ -613,7 +633,7 @@ class KoboldCardEditor extends LitElement {
         }
 
         .box {
-            margin-top: 8px;
+            margin: 8px 0;
             border: 1px solid var(--divider-color);
             padding: 12px;
         }
@@ -622,6 +642,9 @@ class KoboldCardEditor extends LitElement {
             justify-content: flex-end;
             width: 100%;
             gap: 8px;
+        }
+        #nap.box {
+            padding: 12px 12px 24px;
         }
         .gui-mode-button {
             margin-right: auto;

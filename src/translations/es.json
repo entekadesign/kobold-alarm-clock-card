@@ -6,6 +6,7 @@
     "alarm_entities": "Entidades de alarma",
     "period_icon": "Icono como indicador de PM",
     "clock_display_font": "Fuente de visualización del reloj",
+    "theme_mode": "Modo tema",
     "snooze_duration_default": "Duración de la repetición predeterminada",
     "alarm_duration_default": "Duración de la alarma predeterminada",
     "workday_sensor_entity": "Entidad sensora de jornada laboral",
@@ -43,7 +44,6 @@
   },
   "error": {
     "config_incorrect": "La configuración de la tarjeta está formateada incorrectamente o falta",
-    "no_alarm_entities": "No se encontró ninguna matriz de entidades de alarma en la configuración de la tarjeta. Se requiere una para la alarma",
     "saving_failed": "Error al guardar"
   }
 }

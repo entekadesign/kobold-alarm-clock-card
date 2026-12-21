@@ -6,6 +6,7 @@
     "alarm_entities": "Entités de sonnerie d'alarme",
     "period_icon": "Icône comme indicateur PM",
     "clock_display_font": "Police d'affichage de l'horloge",
+    "theme_mode": "Mode thème",
     "snooze_duration_default": "Police d'affichage de l'horloge",
     "alarm_duration_default": "Durée de l'alarme par défaut",
     "workday_sensor_entity": "Entité de capteur Workday",
@@ -42,7 +43,6 @@
   },
   "error": {
     "config_incorrect": "Configuration de la carte mal formatée ou manquante",
-    "no_alarm_entities": "Aucun tableau d'entités d'alarme n'a été trouvé dans la configuration de la carte. Un tableau est requis pour l'alarme",
     "saving_failed": "L'enregistrement a échoué"
   }
 }

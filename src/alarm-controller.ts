@@ -19,6 +19,7 @@ export class AlarmController {
     private _cardId?: string;
     private _alarmActionsScript?: Array<{ [key: string]: boolean }> = [];
     private _koboldConnected: boolean;
+    private _flashAlarmInterval: number;
     static oldTabs: boolean;
     static oldInput: boolean;
 
@@ -26,7 +27,7 @@ export class AlarmController {
         name: "kobold_clock",
         type: "custom:kobold-alarm-clock-card",
         alarms_enabled: false,
-        next_alarm: { ...AlarmController.createNextAlarm({ enabled: false, time: "07:00:00" }), overridden: false },
+        next_alarm: { ...AlarmController.calculateNextAlarm({ enabled: false, time: "07:00:00" }), overridden: false },
         mo: { enabled: false, time: "07:00:00" },
         tu: { enabled: false, time: "07:00:00" },
         we: { enabled: false, time: "07:00:00" },
@@ -39,7 +40,8 @@ export class AlarmController {
         nap_duration: { hours: 0, minutes: 30, seconds: 0 },
         time_format: "12hr",
         period_icon: false,
-        clock_display_font: 0,
+        clock_display_font: "0",
+        theme_mode: "0",
         hide_cards_default: true,
         debug: false,
     };
@@ -110,9 +112,29 @@ export class AlarmController {
             const dayToday = dayjs().format('dd').toLowerCase();
             const forToday = dayjs().format('HH:mm:ss') < this._config[dayToday].time;
             const newAlarm = forToday ? this._config[dayToday] : this._config[dayTomorrow];
-            keyValue = AlarmController.createNextAlarm(newAlarm, forToday);
+            keyValue = AlarmController.calculateNextAlarm(newAlarm, forToday);
         }
         if (!!Helpers.deepCompareObj(this.nextAlarm, keyValue)) this.nextAlarm = keyValue;
+    }
+
+    applyThemeMode(dark?: boolean, deflt?: boolean) {
+        const ha = Helpers.getHa();
+        // console.log('*** hass.selectedTheme.dark: ' + ha.hass.selectedTheme.dark)
+        let selectedTheme = false;
+        if (dark || (this._config.theme_mode === "2" && dark !== false)) {
+            selectedTheme = true;
+        } else if (deflt || (this._config.theme_mode === "0" && dark !== false)) {
+            // console.log('*** default: dark: ', dark)
+            selectedTheme = Helpers.getHa().hass.themes.darkMode;
+        }
+        // console.log('*** hass theme is dark: ' + ha.hass.selectedTheme.dark + '; selectedTheme: ' + selectedTheme)
+        // console.log('*** color-scheme is dark: ' + (document.querySelector('meta[name="color-scheme"]')?.getAttribute('content') === 'dark') + '; selectedTheme: ' + selectedTheme)
+        // if ((document.querySelector('meta[name="color-scheme"]')?.getAttribute('content') === 'dark') !== selectedTheme) {
+        if (ha.hass.selectedTheme.dark !== selectedTheme) {
+            // console.log('*** applying theme: ' + selectedTheme)
+            ha.hass.selectedTheme.dark = selectedTheme;
+            ha._applyTheme(selectedTheme);
+        }
     }
 
     _nextAlarmResetThrottled = Helpers.throttle(() => {
@@ -123,7 +145,7 @@ export class AlarmController {
         this.nextAlarmReset();
     }, 1000);
 
-    static createNextAlarm(alarm: TimeObject, forToday = false, overridden = false): NextAlarmObject {
+    static calculateNextAlarm(alarm: TimeObject, forToday = false, overridden = false): NextAlarmObject {
         let alarmDate = dayjs();
         if (!((alarm.time >= alarmDate.format('HH:mm:ss')) && forToday)) {
             alarmDate = alarmDate.add(1, 'day');
@@ -300,7 +322,7 @@ export class AlarmController {
                 });
                 cardConfig.last_updated = dayjs().format('YYYY-MM-DD HH:mm:ss');
 
-                // saving newConfig saves cardConfig becaause the latter part of the former
+                // saving newConfig saves cardConfig because the latter part of the former
                 await lovelace.saveConfig(newConfig);
 
                 Helpers.testUntilTimeout(() => Helpers.getNotification(), 5000)
@@ -344,7 +366,8 @@ export class AlarmController {
             this._hass.callService('system_log', 'write', { 'message': '*** _callAlarmRingingService; action: ' + action + '; editor ID: ' + this._cardId, 'level': 'info' });
         }
         try {
-            if (this._config.alarm_entities) {
+            if (this._config.alarm_entities && this._config.alarm_entities.includes(null) !== true) {
+                // console.log('*** alarm_entities: ', this._config.alarm_entities)
                 this._config.alarm_entities.forEach(entity => {
                     const entityState = this._hass.states[entity].state;
                     if (entity.startsWith('media_player')) {
@@ -355,9 +378,41 @@ export class AlarmController {
                         if ((action === 'turn_on' && entityState !== 'on') || (action === 'turn_off' && entityState !== 'off')) {
                             // console.log('*** entity: ' + entity + '; action: ' + action);
                             this._hass.callService('homeassistant', action, { 'entity_id': entity });
+                        } else {
+                            if (this._config.debug) {
+                                this._hass.callService('system_log', 'write', { 'message': '*** _callAlarmRingingService; Error: action: ' + action + '; entityState: ' + entityState, 'level': 'info' });
+                            }
+                            console.warn('*** _callAlarmRingingService; Error: action: ' + action + '; entityState: ' + entityState);
                         }
                     }
                 });
+            } else {
+                if (this._isAlarmRinging) {
+                    // console.log('*** no alarm_entities; _isAlarmRinging: ', this._isAlarmRinging);
+
+                    let flashMode = Helpers.getHa().hass.selectedTheme.dark;
+                    // console.log('*** flashMode: ', flashMode);
+                    this._flashAlarmInterval = setInterval(() => {
+                        // console.log('*** ALARM! ALARM!');
+                        // console.log('*** applying theme (flash start): ', !flashMode);
+                        this.applyThemeMode(!flashMode);
+                        window.setTimeout(() => {
+                            // console.log('*** applying theme (flash end): ', flashMode);
+                            this.applyThemeMode(flashMode);
+                        }, 250);
+                    }, 1000);
+                } else {
+                    clearInterval(this._flashAlarmInterval);
+                    // console.log('*** clearing interval: ', this._flashAlarmInterval);
+                    const themeMode = this._config.theme_mode;
+                    let selectedTheme = undefined;
+                    if (themeMode === "1") {
+                        selectedTheme = false;
+                    } else if (themeMode === "2") {
+                        selectedTheme = true;
+                    }
+                    this.applyThemeMode(selectedTheme === undefined ? null : selectedTheme, selectedTheme === undefined ? true : null);
+                }
             }
         }
 

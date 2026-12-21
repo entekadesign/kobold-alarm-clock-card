@@ -7,6 +7,7 @@ import customParseFormat from 'dayjs/plugin/customParseFormat';
 dayjs.extend(customParseFormat);
 
 import type { CardConfig, NextAlarmObject } from './types';
+import { Helpers } from './helpers';
 
 @customElement('alarm-picker')
 class AlarmPicker extends LitElement {
@@ -46,7 +47,7 @@ class AlarmPicker extends LitElement {
     updated() {
         if (!this._injectStylesDone) {
             this._injectStylesDone = true;
-            // inject style into mdc text field, switch, icon
+            // inject style into text field, switch, icon
             let myStyle: HTMLElement;
 
             if (this._alarmPickerSlidersQ) {
@@ -72,7 +73,7 @@ class AlarmPicker extends LitElement {
                 if (AlarmController.oldInput) {
                     pickerStyle = '.mdc-text-field__input { color: #696969 !important; font-size: inherit !important; text-align: center; } .mdc-line-ripple::before, .mdc-line-ripple::after { border-bottom-width: 0 !important; } .mdc-text-field--filled { height: 1.75em !important; background-color: transparent !important; padding: 0 !important; }';
                 } else {
-                    pickerStyle = 'wa-input { font-size: inherit; height: 1.75em; } wa-input::part(input) { text-align: center; }';
+                    pickerStyle = 'wa-input { font-size: inherit; height: 1.75em; } wa-input::part(input) { text-align: center; } wa-input::part(base input-wrapper) { border-radius: 0 !important; }';
                 }
                 myStyle.innerHTML = pickerStyle;
                 this._alarmTimeInputQ.shadowRoot.appendChild(myStyle);
@@ -85,7 +86,7 @@ class AlarmPicker extends LitElement {
                     switchStyle += 'div.mdc-switch { scale: 1.25; } ';
                 }
                 if (this.classList.contains('dark')) {
-                    switchStyle += '.mdc-switch.mdc-switch--checked div.mdc-switch__thumb { box-shadow: 0 0 15px 2px; }';
+                    switchStyle += '.checked .switch .thumb { box-shadow: 0 0 8px 1px; }';
                 }
                 myStyle.innerHTML = switchStyle;
                 this._alarmPickerSwitchQ.shadowRoot.appendChild(myStyle);
@@ -96,7 +97,6 @@ class AlarmPicker extends LitElement {
     _clickHandler(event: Event) {
         // console.log('*** click event: ', event);
         event.stopPropagation();
-        // event.preventDefault();
         let timeArray: Array<string>;
         if (!this._alarmPickerQ.classList.contains('open')) this.dispatchEvent(new CustomEvent('toggle-logo-visibility'));
         const isEnabled = this.nextAlarm.enabled;
@@ -252,10 +252,20 @@ class AlarmPicker extends LitElement {
     static styles = css`
         :host {
             --primary-color: var(--primary-text-color);
+            /* old input */
             --mdc-theme-primary: var(--primary-text-color);
             --switch-unchecked-button-color: #696969;
             --switch-checked-button-color: var(--primary-text-color);
             --switch-checked-track-color: #696969;
+            /* new input */
+            --ha-switch-thumb-border-color: #696969;
+            --ha-switch-thumb-background-color: #696969;
+            --ha-switch-border-color: #696969;
+            --ha-switch-background-color: transparent;
+            --ha-switch-checked-background-color: transparent;
+            --ha-switch-checked-border-color: #696969;
+            --ha-switch-checked-thumb-background-color: var(--primary-text-color);
+            --ha-switch-checked-thumb-border-color: var(--primary-text-color);
             --md-slider-inactive-track-color: #696969;
             --md-slider-label-text-color: var(--ha-card-background, var(--card-background-color));
             --wa-tooltip-content-color: var(--primary-text-color);
@@ -335,13 +345,14 @@ class AlarmPicker extends LitElement {
 
         #alarmEnabledToggleButton {
             margin: 0 0.5rem;
-            height: 1.25em;
-            padding-top: 0.6em;
+            /* height: 1.25em;
+            padding-top: 0.6em; */
         }
         #alarmEnabledToggleButton[holiday] {
             border: 2px dotted #696969;
             /* padding: 8px; */
-            padding: 0.6em 0.6em 0 0.6em;
+            /* padding: 0.6em 0.6em 0 0.6em; */
+            padding: 0 0.6em 0 0.6em;
         }
         /*:host(:not(.narrow)) #alarmEnabledToggleButton {
             scale: 1.25;

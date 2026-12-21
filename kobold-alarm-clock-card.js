@@ -1,0 +1,1 @@
+./dist/kobold-alarm-clock-card.js

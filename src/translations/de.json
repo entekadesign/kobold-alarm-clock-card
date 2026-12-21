@@ -6,6 +6,7 @@
     "alarm_entities": "Alarmklingel-Entitäten",
     "period_icon": "Symbol als PM-Indikator",
     "clock_display_font": "Schriftart der Uhranzeige",
+    "theme_mode": "Themenmodus",
     "snooze_duration_default": "Standardmäßige Schlummerdauer",
     "alarm_duration_default": "Standardmäßige Alarmdauer",
     "workday_sensor_entity": "Workday-Sensorentität",
@@ -43,7 +44,7 @@
   },
   "error": {
     "config_incorrect": "Kartenkonfiguration falsch formatiert oder fehlt",
-    "no_alarm_entities": "Kein Array von Alarmklingel-Entitäten in der Kartenkonfiguration gefunden. Eines ist für den Alarm erforderlich",
+    "_entities": "Kein Array von Alarmklingel-Entitäten in der Kartenkonfiguration gefunden. Eines ist für den Alarm erforderlich",
     "saving_failed": "Speichern fehlgeschlagen"
   }
 }

@@ -49,7 +49,8 @@ export interface CardConfig extends LovelaceCardConfig {
     alarm_duration_default: Duration;
     nap_duration: Duration;
     time_format: string;
-    clock_display_font: number;
+    clock_display_font: string;
+    theme_mode: string;
     hide_cards_default: boolean;
     cards?: Array<LovelaceCardConfig>;
     debug: boolean;
@@ -82,6 +83,7 @@ export type TranslationKey =
     | 'config.alarm_entities'
     | 'config.period_icon'
     | 'config.clock_display_font'
+    | 'config.theme_mode'
     | 'config.snooze_duration_default'
     | 'config.alarm_duration_default'
     | 'config.workday_sensor_entity'

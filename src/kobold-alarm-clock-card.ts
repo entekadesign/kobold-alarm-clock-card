@@ -1,3 +1,15 @@
+// Kobold Alarm Clock Card
+// Verion 2.8: Accommodate HA migration of input component to Web Awesome.
+
+console.info(
+  `%c Kobold-Alarm-Clock-Card %c Version 2.8 `,
+  'color: white; font-weight: bold; background: black',
+  'color: black; font-weight: bold; background: #f0f0f0'
+)
+
+
+//TODO: remove reliance upon alarm helper
+
 import { AlarmController } from './alarm-controller';
 import { Helpers } from './helpers';
 import './alarm-picker';
@@ -51,13 +63,15 @@ declare global {
 }
 
 window.customCards = window.customCards || [];
-window.customCards.push({
-  type: "kobold-alarm-clock-card",
-  name: "Kobold",
-  description: "A multi-alarm clock for Home Assistant",
-  preview: true,
-  documentationURL: "https://codeberg.org/entekadesign/kobold-alarm-clock-card#readme",
-});
+if (!window.customCards.find((card) => card.type === 'kobold-alarm-clock-card')) {
+  window.customCards.push({
+    type: "kobold-alarm-clock-card",
+    name: "Kobold",
+    description: "A multi-alarm clock for Home Assistant",
+    preview: true,
+    documentationURL: "https://codeberg.org/entekadesign/kobold-alarm-clock-card#readme",
+  });
+}
 
 @customElement('kobold-alarm-clock-card')
 class KoboldAlarmClockCard extends LitElement {
@@ -72,6 +86,7 @@ class KoboldAlarmClockCard extends LitElement {
   private _injectStylesDone: boolean;
   private _cardHelpers: any;
   private _disconnectTimestamp: Dayjs;
+  // private _themeModeHA: string;
 
   @state() _nextAlarm: NextAlarmObject;
   //@state() _hass: any; // _hass: HomeAssistant;
@@ -107,11 +122,11 @@ class KoboldAlarmClockCard extends LitElement {
 
     // TODO: move some or all event listeners to a mixin? see: https://github.com/thomasloven/hass-browser_mod/blob/07d7ae408cf9207c50712dff0e1e53bcf80c98fe/js/plugin/browser.ts
     // recover from disconnect, e.g., HA restart
-    //window.addEventListener('connection-status', this._connectionStatusEvent);
-    window.addEventListener('connection-status', async (event: Event) => {
-      const customEvent = event as CustomEvent;
-      this._connectionStatusEvent
-    });
+    window.addEventListener('connection-status', this._connectionStatusEvent);
+    // window.addEventListener('connection-status', async (event: Event) => {
+    //   const customEvent = event as CustomEvent;
+    //   this._connectionStatusEvent;
+    // });
     Helpers.getHa().addEventListener('kobold-editor', this._koboldEditorEvent);
     Helpers.getHa().addEventListener('dialog-closed', this._dialogClosedEvent);
     window.setMyEditMode = (mode = true) => {
@@ -121,26 +136,53 @@ class KoboldAlarmClockCard extends LitElement {
         ll.lovelace.setEditMode(mode);
       }
     };
+    this._alarmController.applyThemeMode();
+    // this._applyThemeMode();
+    // Helpers.getHa()._applyTheme();
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+
+    // let selectedTheme = undefined;
+    // const ha = Helpers.getHa();
+    // if (this._themeModeHA === "1") {
+    //   selectedTheme = false;
+    // } else if (this._themeModeHA === "2") {
+    //   selectedTheme = true;
+    // }
+    // ha.hass.selectedTheme.dark = selectedTheme;
+    // Helpers.getHa()._themeApplied = true;
+    // Helpers.getHa()._applyTheme();
+    // this._applyThemeMode(null, true);
+    // this._applyThemeMode();
+    // console.log('*** selectedTheme.dark: ', Helpers.getHa().hass.selectedTheme.dark)
+    // console.log('*** hass.selectedTheme: ' + JSON.stringify(Helpers.getHa().hass.selectedTheme))
+    // console.log('*** ha dark mode: ', Helpers.getHa().hass.themes.darkMode)
+    // Helpers.getHa()._applyTheme(Helpers.getHa().hass.themes.darkMode);
+    // Helpers.getHa()._applyTheme(Helpers.getHa().hass.selectedTheme.dark);
+
     this._alarmController.koboldConnected = false;
     clearTimeout(this._updateLoopId);
     if (this._config.debug) {
       this._hass.callService('system_log', 'write', { 'message': '*** disconnectedCallback(); _cardID: ' + this._cardId, 'level': 'info' });
       console.warn(' *** disconnectedCallback(); _cardID: ' + this._cardId);
     };
-    //window.removeEventListener('connection-status', this._connectionStatusEvent);
-    window.removeEventListener('connection-status', async (event: Event) => {
-      const customEvent = event as CustomEvent;
-      this._connectionStatusEvent
-    });
+    window.removeEventListener('connection-status', this._connectionStatusEvent);
+    // window.removeEventListener('connection-status', async (event: Event) => {
+    //   const customEvent = event as CustomEvent;
+    //   this._connectionStatusEvent;
+    // });
     Helpers.getHa().removeEventListener('kobold-editor', this._koboldEditorEvent);
     Helpers.getHa().removeEventListener('dialog-closed', this._dialogClosedEvent);
   }
 
-  _connectionStatusEvent = async (event: CustomEvent) => {
+  // _connectionStatusEvent = async (event: CustomEvent) => {
+  _connectionStatusEvent = (event: CustomEvent) => {
+    if (this._config.debug) {
+      this._hass.callService('system_log', 'write', { 'message': '*** connectionStatusEvent(); event received: ' + event.detail, 'level': 'info' });
+      console.warn('*** connectionStatusEvent(); event received: ' + event.detail);
+    };
     if (event.detail === 'disconnected') {
       this._disconnectTimestamp = dayjs();
     }
@@ -159,15 +201,24 @@ class KoboldAlarmClockCard extends LitElement {
 
       window.hassConnection.then(({ conn }) => {
 
-        if (disconnectedTime > 600) {
-          // no homeassistant_start event is expected
-          // restart takes 80-400 seconds; delays due to updates, traffic, etc.
+        this._hass.callService('system_log', 'write', { 'message': '*** hassConnection', 'level': 'info' });
+        // diconnectedTime = time in seconds
+        // no homeassistant_start event is expected
+        // restart takes 30-400 seconds; delays due to updates, traffic, etc.
+        if (disconnectedTime > 30) {
           this._refreshBrowser();
         }
         conn.subscribeEvents(() => {
           this._hass.callService('system_log', 'write', { 'message': '*** HA Restarted', 'level': 'info' });
           this._refreshBrowser();
         }, 'homeassistant_started');
+
+        // conn.subscribeMessage((msg) => this._callback(msg), {
+        //   "type": "subscribe_trigger",
+        //   "trigger": { "platform": "homeassistant", "event": "start" },
+        //   "id": 2,
+        // });
+
       });
 
       // // wait until connected variable--set in connectedCallback()--is true
@@ -272,6 +323,13 @@ class KoboldAlarmClockCard extends LitElement {
     }
   }
 
+  // _callback(msg) {
+  //   console.log('*** _callback(); message: ', msg);
+  //   this._hass.callService('system_log', 'write', { 'message': '*** _callback(); message: ' + msg, 'level': 'info' });
+  //   // this._hass.callService('system_log', 'write', { 'message': '*** HA Restarted', 'level': 'info' });
+  //   // this._refreshBrowser();
+  // }
+
   _refreshBrowser() {
     this._hass.callService('system_log', 'write', { 'message': '*** Refreshing browser', 'level': 'info' });
     this._alarmController.dismiss(); // in case alarm ringing at moment of restart
@@ -322,7 +380,7 @@ class KoboldAlarmClockCard extends LitElement {
       const domain = e.split(".")[0];
       return AlarmController.DOMAINS_ALARM_ENTITIES.includes(domain);
     });
-    const alarmEntities = [ents.includes('input_boolean.kobold_clock') ? 'input_boolean.kobold_clock' : ents[0]];
+    const alarmEntities = [ents.includes('input_boolean.kobold_clock') ? 'input_boolean.kobold_clock' : ents[0]]; // TODO: remove input_boolean default
     return {
       alarm_entities: alarmEntities,
       ...AlarmController.defaultConfig,
@@ -340,6 +398,8 @@ class KoboldAlarmClockCard extends LitElement {
   firstUpdated(_changedProperties: PropertyValues): void {
 
     this.preview = this.preview || this.parentElement?.classList.contains('preview') ? true : false;
+
+    // this._applyThemeMode();
 
     if (document.querySelector('meta[name="color-scheme"]')?.getAttribute('content') === 'dark') {
       this.classList.add('dark');
@@ -394,7 +454,7 @@ class KoboldAlarmClockCard extends LitElement {
 
       if (this._config && this._config.cards && this._config.cards.length > 0) this._haCardQ.style.borderBottomStyle = 'unset';
 
-      // inject style into mdc form fields
+      // inject style into form fields
       let myStyle: HTMLElement;
 
       //  alarmTop styles
@@ -407,7 +467,7 @@ class KoboldAlarmClockCard extends LitElement {
         });
       }
     }
-  }
+  } 5
 
   setConfig(config: CardConfig) {
 
@@ -417,21 +477,25 @@ class KoboldAlarmClockCard extends LitElement {
 
     if (!config.cards || !Array.isArray(config.cards)) {
       if (config.debug) {
-        this._hass.callService('system_log', 'write', { 'message': '*** setConfig(); No HA cards available to configure', 'level': 'info' });
+        // hass is not yet available, so callSerivce() is not available here
         console.warn('*** setConfig(); No HA cards available to configure');
       };
     }
-    if (!config.alarm_entities || !Array.isArray(config.alarm_entities)) {
-      if (config.debug) {
-        this._hass.callService('system_log', 'write', { 'message': '*** setConfig(); No array of alarm_entities found in card configuration', 'level': 'info' });
-        console.warn('*** setConfig(); No array of alarm_entities found in card configuration');
-      };
-    }
+    // if (!config.alarm_entities || !Array.isArray(config.alarm_entities)) {
+    //   if (config.debug) {
+    //     this._hass.callService('system_log', 'write', { 'message': '*** setConfig(); No array of alarm_entities found in card configuration', 'level': 'info' });
+    //     console.warn('*** setConfig(); No array of alarm_entities found in card configuration');
+    //   };
+    // }
 
     this._config = config;
 
     // NOTE: Some cards call setConfig() multiple times during life of card
-    if (!this._alarmController) this._alarmController = new AlarmController(this._config, this._cardId);
+    if (!this._alarmController) {
+      this._alarmController = new AlarmController(this._config, this._cardId);
+      // console.log('*** saving theme_mode_ha')
+      // this._alarmController.configEntries = { theme_mode_ha: "0" };
+    }
   }
 
   // set hass(hass: HomeAssistant) {
@@ -463,10 +527,12 @@ class KoboldAlarmClockCard extends LitElement {
 
     const config = this._config;
 
-    if (config.alarm_entities && Array.isArray(config.alarm_entities)) {
+    if (config.alarm_entities.constructor === Array && config.alarm_entities[0] !== null && config.alarm_entities[0] !== undefined) {
+      // console.log('*** alarm_entities:', config.alarm_entities)
+      console.log('*** config:', config)
       config.alarm_entities.forEach((item) => { if (!this._hass.states[item]) console.warn(`*** _buildCard(); Entity ${item} does not exist in HA`) });
     } else {
-      alert(localize('error.no_alarm_entities'));
+      // console.log('*** alarm_entities undefined');
     }
 
     if (config.cards) {
@@ -578,6 +644,62 @@ class KoboldAlarmClockCard extends LitElement {
     }
   }
 
+  // _applyThemeMode(dark?: boolean, deflt?: boolean) {
+  //   // if (Helpers.getPreview()) return;
+  //   // console.log('*** ha dark mode: ', Helpers.getHa().hass.themes.darkMode)
+  //   // console.log('*** themeModeHA: ', this._themeModeHA)
+  //   // console.log('*** themes.darkMode: ', Helpers.getHa().hass.themes.darkMode)
+  //   // console.log('*** selectedTheme.dark: ', Helpers.getHa().hass.selectedTheme.dark)
+  //   // console.log('*** editor dialog: ', Helpers.getEditorDialog())
+  //   // HA's theme mode
+  //   // if (this._themeModeHA === undefined) {
+  //   //   let mode: string = "0";
+  //   //   // let selectedTheme = Helpers.getHa().hass.selectedTheme.dark;
+  //   //   let selectedTheme = Helpers.getHa().hass.themes.darkMode;
+  //   //   if (selectedTheme === true) {
+  //   //     mode = "2"
+  //   //   } else if (selectedTheme === false) {
+  //   //     mode = "1"
+  //   //   }
+  //   //   console.log('*** defining themeModeHA')
+  //   //   this._themeModeHA = mode;
+  //   // }
+
+  //   // theme_mode settings
+  //   const ha = Helpers.getHa();
+  //   // console.log('*** hass.selectedTheme.dark: ' + ha.hass.selectedTheme.dark)
+  //   // console.log('*** hass.selectedTheme: ' + JSON.stringify(ha.hass.selectedTheme))
+  //   let selectedTheme = false;
+  //   // if (dark || this._config.theme_mode === "2" || (ha.hass.selectedTheme.dark && this._config.theme_mode !== "1")) {
+  //   if (dark || this._config.theme_mode === "2") {
+  //     selectedTheme = true;
+  //   } else if (deflt || this._config.theme_mode === "0") {
+  //     // console.log('*** mode should be undefined')
+  //     selectedTheme = Helpers.getHa().hass.themes.darkMode;
+  //     // if (this._themeModeHA === "1") {
+  //     //   selectedTheme = false;
+  //     // } else if (this._themeModeHA === "2") {
+  //     //   selectedTheme = true;
+  //     // } else {
+  //     //   selectedTheme = undefined;
+  //     // }
+  //   }
+  //   // selectedTheme = undefined; //test
+  //   // console.log('*** ha.hass.selectedTheme.dark: ' + ha.hass.selectedTheme.dark);
+  //   // console.log('*** color-scheme is dark: ' + (document.querySelector('meta[name="color-scheme"]')?.getAttribute('content') === 'dark') + '; mode: ' + mode + '; these are NOT equal: ' + ((document.querySelector('meta[name="color-scheme"]')?.getAttribute('content') === 'dark') !== mode))
+  //   // console.log('*** ha.hass.themes.darkMode: ' + ha.hass.themes.darkMode)
+  //   if ((document.querySelector('meta[name="color-scheme"]')?.getAttribute('content') === 'dark') !== selectedTheme) {
+  //     // console.log('*** applying mode: ' + selectedTheme)
+  //     // console.log('*** _themeModeHA: ' + this._themeModeHA)
+  //     // console.log('*** ha dark mode: ', Helpers.getHa().hass.themes.darkMode)
+  //     // console.log('*** default dark theme: ' + ha.hass!.themes.default_dark_theme)
+  //     ha.hass.selectedTheme.dark = selectedTheme;
+  //     // ha._themeApplied = true;
+  //     // ha._applyTheme();
+  //     ha._applyTheme(selectedTheme);
+  //   }
+  // }
+
   _checkForNarrowDisplay() {
     const cardWidth = this.getBoundingClientRect().width;
 
@@ -613,7 +735,7 @@ class KoboldAlarmClockCard extends LitElement {
     if (!this._config.hide_cards_default) this._hideCards(true);
     // allow animations to complete before saving
     window.setTimeout(() => {
-      this._alarmController.nextAlarm = AlarmController.createNextAlarm(data, true, true);
+      this._alarmController.nextAlarm = AlarmController.calculateNextAlarm(data, true, true);
     }, 250);
   }
 
@@ -748,6 +870,7 @@ class KoboldAlarmClockCard extends LitElement {
 
   render() {
     this._nextAlarm = this._nextAlarm ?? this._alarmController.nextAlarm;
+    // console.log('*** _nextAlarm: ', this._nextAlarm);
     const isAlarmRinging = this._alarmController.isAlarmRinging();
 
     if (this._clockQ) {

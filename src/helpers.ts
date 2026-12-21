@@ -28,6 +28,16 @@ export class Helpers {
         return root;
     };
 
+    // static getEditorDialog = () => {
+    //     let root: any = this.getHa();
+    //     root = root && root.shadowRoot;
+    //     root = root && root.querySelector('hui-dialog-edit-card');
+    //     root = root && root.shadowRoot;
+    //     root = root && root.querySelector('ha-dialog');
+    //     // console.log('*** getEditorDialog(); root: ', root);
+    //     return root;
+    // };
+
     static getEditorButtons = () => {
         let root: any = this.getEditor();
         root = root && root.shadowRoot;
